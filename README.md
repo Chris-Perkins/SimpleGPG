@@ -6,18 +6,7 @@ Encrypt and decrypt text on macOS with your local GnuPG keys.
 
 ## Install
 
-Requires macOS 14 or later.
-
-1. Install [GPG Suite](https://gpgtools.org/) for GnuPG and its passphrase prompt.
-2. Run `xcode-select --install` in Terminal. Wait for the tools to install.
-3. Build and open SimpleGPG.
-
-```sh
-git clone https://github.com/Chris-Perkins/SimpleGPG.git
-cd SimpleGPG
-./build.sh
-open SimpleGPG.app
-```
+[Download the latest release](https://github.com/Chris-Perkins/SimpleGPG/releases/latest).
 
 ## Use
 
