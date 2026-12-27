@@ -1,0 +1,11 @@
+.DS_Store
+.gnupg/
+*.asc
+*.gpg
+*.pgp
+*.kbx
+*.key
+*.pem
+*.app/
+*.zip
+.build/
