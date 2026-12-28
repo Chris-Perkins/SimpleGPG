@@ -62,6 +62,17 @@ func run() throws {
     let large = text + (0..<10_000).map { _ in UUID().uuidString }.joined(separator: "\n")
     let decrypted = try gpg.decrypt(gpg.encrypt(large, to: alice))
     check(decrypted.utf8.elementsEqual(large.utf8))
+
+    let publicKey = keys.first { $0.id == bob }!
+    var staleKey = publicKey
+    staleKey.hasSecret = true
+    expectFailure { try gpg.removeKey(staleKey) }
+    staleKey.fingerprint = String(bob.suffix(16))
+    expectFailure { try gpg.removeKey(staleKey) }
+    try gpg.removeKey(publicKey)
+    try check(gpg.listKeys().map(\.id) == [alice])
+    expectFailure { try gpg.removeKey(publicKey) }
+    expectFailure { _ = try gpg.encrypt(text, to: bob) }
 }
 
 do { try run() } catch {

@@ -69,13 +69,11 @@ struct Composer: View {
                     Divider()
                 }
                 editor
+                actions
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 14)
             }
             .paper()
-            if let error = session.error, panel == nil {
-                Text(error).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 12).textSelection(.enabled)
-            }
-            actions.padding(.top, 18)
         }
         .padding(.horizontal, 22).padding(.bottom, 21).padding(.top, 13)
         .frame(minWidth: 570, minHeight: 390)
@@ -200,13 +198,23 @@ struct Composer: View {
             if result != nil {
                 Button("Back", systemImage: "arrow.uturn.backward", action: resetResult)
             }
-            Spacer(minLength: 0)
+            if let error = session.error, panel == nil {
+                Text(error)
+                    .font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            } else {
+                Spacer(minLength: 0)
+                if result != nil && !encrypting {
+                    Text("Signatures aren’t verified").font(.caption).foregroundStyle(.secondary)
+                } else if result == nil, encrypting, !keyBlock, !input.isEmpty, session.recipient?.hasSecret == false {
+                    Text("Only the recipient can decrypt").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if session.busy {
                 ProgressView().controlSize(.small)
             } else if let result {
-                if !encrypting {
-                    Text("Signatures aren’t verified").font(.caption).foregroundStyle(.secondary)
-                }
                 let copied = session.copied == "message"
                 Button { session.copy(result, id: "message") } label: {
                     Label(copied ? "Copied" : (encrypting ? "Copy encrypted text" : "Copy message"),
@@ -218,9 +226,6 @@ struct Composer: View {
                 Button("Import key…", systemImage: "key.horizontal") { panel = .pasted }
                     .primaryAction()
             } else {
-                if let key = session.recipient, !key.hasSecret && encrypting && !input.isEmpty {
-                    Text("Only the recipient can decrypt").font(.caption).foregroundStyle(.secondary)
-                }
                 Button(action: transform) {
                     Label(mode.rawValue, systemImage: mode.symbol).frame(minWidth: 100)
                 }
@@ -230,7 +235,7 @@ struct Composer: View {
         }
         .font(.system(size: 14, weight: .medium))
         .controlSize(.large)
-        .frame(minHeight: 37)
+        .frame(minHeight: 30)
     }
 
     private func transform() {

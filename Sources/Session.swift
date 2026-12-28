@@ -15,7 +15,7 @@ final class Session {
         do {
             let list = try await Task.detached { try GPG().listKeys() }.value
             guard !Task.isCancelled, !busy else { return }
-            update(list.sorted { $0.hasSecret && !$1.hasSecret })
+            update(list)
         } catch {
             if !Task.isCancelled && !busy { self.error = error.localizedDescription }
         }
@@ -33,6 +33,16 @@ final class Session {
         }) { imported, keys in
             self.update(keys.sorted { imported.contains($0.id) && !imported.contains($1.id) })
             then(imported)
+        }
+    }
+
+    func removeKey(_ key: GPGKey) {
+        perform({ gpg in
+            let removal = Result { try gpg.removeKey(key) }
+            return (removal, try gpg.listKeys())
+        }) { removal, keys in
+            self.update(keys)
+            if case .failure(let error) = removal { self.error = error.localizedDescription }
         }
     }
 

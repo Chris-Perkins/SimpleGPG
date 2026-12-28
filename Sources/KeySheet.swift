@@ -13,6 +13,7 @@ struct KeySheet: View {
     @State private var importing = false
     @State private var armored = ""
     @State private var importedKeys = Set<String>()
+    @State private var pendingRemoval: GPGKey?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -30,6 +31,9 @@ struct KeySheet: View {
                     }
                     .frame(height: 225).paper()
                     .onChange(of: armored) { session.error = nil }
+            } else if session.keys.isEmpty {
+                ContentUnavailableView("No keys on this Mac", systemImage: "key.horizontal")
+                    .frame(height: 306).paper()
             } else {
                 Text("Confirm the fingerprint with your recipient before encrypting.")
                     .foregroundStyle(.secondary)
@@ -65,6 +69,7 @@ struct KeySheet: View {
                         importing = true
                     }
                     Spacer()
+                    if session.busy { ProgressView().controlSize(.small) }
                     Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             }
@@ -73,6 +78,19 @@ struct KeySheet: View {
         .padding(24).frame(width: 525)
         .disabled(session.busy)
         .interactiveDismissDisabled(session.busy)
+        .alert(item: $pendingRemoval) { key in
+            let warning = key.hasSecret
+                ? "This deletes the private and public keys from GnuPG for all apps on this Mac. Without a backup, you may permanently lose access to encrypted messages."
+                : "This removes the public key from GnuPG for all apps on this Mac."
+            return Alert(
+                title: Text(key.hasSecret ? "Delete key pair?" : "Remove public key?"),
+                message: Text("\(key.name)\n\(key.displayFingerprint)\n\n\(warning)"),
+                primaryButton: .cancel(),
+                secondaryButton: .destructive(Text(key.hasSecret ? "Delete Key Pair" : "Remove Key")) {
+                    session.removeKey(key)
+                }
+            )
+        }
         .onAppear {
             importing = panel != .keys || session.keys.isEmpty
             if panel == .pasted { armored = draft }
@@ -83,10 +101,18 @@ struct KeySheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(key.name).font(.headline).lineLimit(2).truncationMode(.middle)
+                Spacer()
                 if importedKeys.contains(key.id) {
-                    Spacer()
                     Label("Imported", systemImage: "checkmark").font(.caption).foregroundStyle(.tint)
                 }
+                Button { pendingRemoval = key } label: {
+                    Image(systemName: "trash")
+                        .frame(width: 24, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless).tint(.secondary)
+                .accessibilityLabel("Remove key for \(key.name)")
+                .help(key.hasSecret ? "Delete key pair…" : "Remove public key…")
             }
             Text(key.displayFingerprint)
                 .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
@@ -105,7 +131,7 @@ struct KeySheet: View {
                 .buttonStyle(.borderless)
             }
         }
-        .padding(17)
+        .padding(.horizontal, 17).padding(.vertical, 14)
     }
 
     private func importKey() {

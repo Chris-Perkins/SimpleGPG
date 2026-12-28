@@ -54,7 +54,7 @@ struct GPG {
         for i in keys.indices where keys[i].name.isEmpty {
             keys[i].name = keys[i].fingerprint
         }
-        return keys.filter { validFingerprint($0.fingerprint) }
+        return keys.filter { validFingerprint($0.fingerprint) }.sorted { $0.hasSecret && !$1.hasSecret }
     }
 
     static func isKey(_ text: String) -> Bool {
@@ -75,6 +75,16 @@ struct GPG {
             .map { String($0[2]) }.filter(validFingerprint))
         guard !imported.isEmpty, !result.has("IMPORT_PROBLEM") else { throw Failure(error) }
         return imported
+    }
+
+    func removeKey(_ key: GPGKey) throws {
+        guard validFingerprint(key.id),
+              let current = try listKeys().first(where: { $0.id == key.id }),
+              current.name == key.name, current.hasSecret == key.hasSecret else {
+            throw Failure("The key has changed. Check the key list before trying again.")
+        }
+        let command = key.hasSecret ? "--delete-secret-and-public-keys" : "--delete-keys"
+        _ = try run([command, key.id], failure: "GnuPG couldn’t finish removing the key. Check the updated key list.")
     }
 
     func exportPublicKey(_ fingerprint: String) throws -> String {
